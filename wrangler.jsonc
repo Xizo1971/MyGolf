@@ -14,5 +14,11 @@
     { "pattern": "aprende-golf.com", "custom_domain": true },
     { "pattern": "www.aprende-golf.com", "custom_domain": true }
   ],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Públicos. El secreto CLAVE_CIFRADO va aparte: npx wrangler secret put CLAVE_CIFRADO
+  "vars": {
+    "SUPABASE_URL": "https://dxdclwfktzkbgepqinie.supabase.co",
+    "SUPABASE_CLAVE_PUBLICA": "sb_publishable_HF6FOIlbiukB_uqPVsC_Mg_7Y-uxkmw",
+    "MODELO_CADDIE": "claude-sonnet-5-5"
+  }
 }

@@ -159,3 +159,35 @@ button { font: inherit; }
 .selector-union button + button { border-left: 1px solid var(--tinta); }
 .selector-union button.on { background: var(--tinta); color: var(--papel); }
 .nota-union { font-size: 15px !important; color: var(--gris); margin: 8px 0 0 !important; }
+
+/* Formularios (cuenta, clave, libreta, caddie) */
+.formulario { display: flex; flex-direction: column; gap: 12px; }
+.campo { display: flex; flex-direction: column; gap: 4px; }
+.campo input, .campo textarea { font: inherit; font-size: 17px; color: var(--tinta); background: var(--papel-claro); border: 2px solid var(--tinta); border-radius: 0; padding: 10px 12px; min-height: 48px; }
+.campo textarea { resize: vertical; line-height: 1.4; }
+.campo input:focus-visible, .campo textarea:focus-visible { outline: 3px solid var(--verde); outline-offset: 1px; }
+.error { color: var(--bandera-texto); margin: 0; }
+.nota-form { font-size: 14px; color: var(--gris); margin: 0; }
+.fila-clave { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fila-clave p { margin: 0; overflow-wrap: anywhere; }
+.fila-botones { display: flex; flex-wrap: wrap; gap: 10px; }
+.boton.peligro { background: transparent; color: var(--bandera-texto); border-color: var(--bandera-texto); }
+.boton:disabled { opacity: .55; cursor: default; }
+
+/* Libreta */
+.tarjeta-clase { border: 2px solid var(--tinta); background: var(--papel-claro); padding: 14px; }
+.lista-clases { list-style: none; margin: 18px 0 0; padding: 0; border-top: 2px solid var(--tinta); }
+.lista-clases li { border-bottom: 1px dashed #9AA393; }
+.clase { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 12px 2px; background: none; border: 0; text-align: left; color: var(--tinta); font: inherit; cursor: pointer; }
+.clase-titulo { font-family: var(--f-rotulo); font-weight: 600; font-size: 21px; }
+.clase-texto { color: var(--gris); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.clase-practicar { color: var(--tinta); }
+.clase-practicar .lapiz { color: var(--bandera-texto); font-size: 20px; }
+
+/* Caddie */
+.charla { display: flex; flex-direction: column; gap: 12px; }
+.msj { padding: 10px 12px; border: 1px solid var(--borde); background: var(--papel-claro); line-height: 1.45; }
+.msj p { margin: 0 0 8px; } .msj p:last-child { margin-bottom: 0; }
+.msj ul { margin: 0 0 8px; padding-left: 20px; }
+.msj-yo { align-self: flex-end; max-width: 85%; background: var(--verde-claro); border-color: var(--verde); }
+.msj-caddie { border-left: 4px solid var(--verde); }

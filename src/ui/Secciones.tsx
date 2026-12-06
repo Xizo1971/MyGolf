@@ -1,11 +1,75 @@
-// Ajustes (hoy: con qué mano juegas) y las secciones que llegan en la siguiente entrega.
+// Ajustes: con qué mano juegas, la cuenta y la clave de Claude.
+import { useEffect, useState, type FormEvent } from 'react';
 import { tx } from '../i18n/t';
+import { api, rest, salir, useSesion } from '../datos/sesion';
+import { ConCuenta, FormEntrar } from './Cuenta';
 import { Nav, type Pestana } from './Nav';
 import { useMano, type Mano } from './preferencias';
 import { Sello } from './Sello';
 
+function ClaveClaude() {
+  const [pista, setPista] = useState<string | null | undefined>(undefined);
+  const [clave, setClave] = useState('');
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => {
+    rest('golf_ajustes?select=clave_pista')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((f: { clave_pista: string | null }[]) => setPista(f[0]?.clave_pista ?? null))
+      .catch(() => setPista(null));
+  }, []);
+  const guardar = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setOcupado(true);
+    try {
+      const r = await api<{ pista: string }>('clave', { method: 'POST', body: JSON.stringify({ clave }) });
+      setPista(r.pista);
+      setClave('');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  };
+  const borrar = async () => {
+    setOcupado(true);
+    try {
+      await api('clave', { method: 'DELETE' });
+      setPista(null);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  };
+  if (pista === undefined) return <p className="gris">{tx('Cargando…')}</p>;
+  return (
+    <>
+      {pista ? (
+        <div className="fila-clave">
+          <p>{tx('Clave guardada, termina en «{0}».', [pista])}</p>
+          <button className="boton secundario" type="button" onClick={borrar} disabled={ocupado}>{tx('Borrar')}</button>
+        </div>
+      ) : (
+        <p className="gris">{tx('El Caddie usa tu propia clave de la API de Claude. Se guarda cifrada y nunca vuelve a la app.')}</p>
+      )}
+      <form className="formulario" onSubmit={guardar}>
+        <label className="campo">
+          <span className="rotulo">{pista ? tx('Cambiar la clave') : tx('Tu clave (sk-ant-…)')}</span>
+          <input type="password" autoComplete="off" spellCheck={false} value={clave} onChange={(e) => setClave(e.target.value)} placeholder="sk-ant-…" />
+        </label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="boton ancho" type="submit" disabled={ocupado || clave.trim().length < 20}>{ocupado ? tx('Comprobando…') : tx('Guardar clave')}</button>
+        <p className="nota-form">{tx('Se crea en console.anthropic.com, en «API Keys». Cada pregunta al Caddie gasta unos céntimos de tu saldo.')}</p>
+      </form>
+    </>
+  );
+}
+
 export function Ajustes() {
   const [mano, ponerMano] = useMano();
+  const sesion = useSesion();
   return (
     <div className="pantalla">
       <header className="cabecera-seccion">
@@ -24,10 +88,21 @@ export function Ajustes() {
           </div>
           <p className="lapiz gris">{tx('Los dibujos del curso se giran según tu mano.')}</p>
         </div>
-        <div className="grupo apagado">
-          <span className="rotulo">{tx('Cuenta y clave de Claude')}</span>
-          <p>{tx('Llegan en la siguiente entrega, con las cuentas de Miguel y Ana.')}</p>
+        <div className="grupo">
+          <span className="rotulo">{tx('Tu cuenta')}</span>
+          {sesion ? (
+            <div className="fila-clave">
+              <p>{sesion.user.email}</p>
+              <button className="boton secundario" type="button" onClick={() => void salir()}>{tx('Salir')}</button>
+            </div>
+          ) : <FormEntrar />}
         </div>
+        {sesion && (
+          <div className="grupo">
+            <span className="rotulo">{tx('Clave de Claude')}</span>
+            <ConCuenta><ClaveClaude /></ConCuenta>
+          </div>
+        )}
         <Sello />
       </main>
       <Nav actual="ajustes" />

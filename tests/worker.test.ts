@@ -1,0 +1,113 @@
+// El Worker: cifrado de la clave, validación de la conversación y las rutas /api con
+// Supabase y Anthropic simulados (fetch sustituido).
+import { afterEach, describe, expect, test } from 'bun:test';
+import { cifrar, descifrar, pareceClave } from '../worker/cifrado';
+import { instrucciones, limpiarMensajes } from '../worker/caddie';
+import worker, { type Env } from '../worker/index';
+
+const SECRETO = btoa(String.fromCharCode(...new Uint8Array(32).map((_, i) => i * 7)));
+const CLAVE = 'sk-ant-api03-' + 'x'.repeat(40) + 'ABCD';
+
+describe('cifrado', () => {
+  test('ida y vuelta', async () => {
+    const c = await cifrar(CLAVE, SECRETO, 'u1');
+    expect(c.startsWith('v1:')).toBe(true);
+    expect(c).not.toContain('sk-ant');
+    expect(await descifrar(c, SECRETO, 'u1')).toBe(CLAVE);
+  });
+  test('el cifrado de un usuario no sirve para otro', async () => {
+    const c = await cifrar(CLAVE, SECRETO, 'u1');
+    await expect(descifrar(c, SECRETO, 'u2')).rejects.toThrow();
+  });
+  test('forma de la clave', () => {
+    expect(pareceClave(CLAVE)).toBe(true);
+    expect(pareceClave('hola')).toBe(false);
+    expect(pareceClave('sk-ant-<script>alert(1)</script>xxxxxxxxxxxxxx')).toBe(false);
+  });
+});
+
+describe('conversación', () => {
+  test('acepta y recorta', () => {
+    const ms = Array.from({ length: 15 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `m${i}` }));
+    const r = limpiarMensajes(ms)!;
+    expect(r.length).toBeLessThanOrEqual(12);
+    expect(r[0]!.role).toBe('user');
+    expect(r[r.length - 1]!.content).toBe('m14');
+  });
+  test('rechaza basura', () => {
+    expect(limpiarMensajes([])).toBeNull();
+    expect(limpiarMensajes([{ role: 'system', content: 'x' }])).toBeNull();
+    expect(limpiarMensajes([{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }])).toBeNull();
+  });
+  test('las instrucciones llevan el curso, las clases y el plan', () => {
+    const t = instrucciones('plan', [{ fecha: '2026-12-01', titulo: 'Grip', trabajado: 'V al hombro', a_practicar: 'Grip en casa' }], 'zurdo', 'hoy');
+    expect(t).toContain('principiante zurdo');
+    expect(t).toContain('principiante 6: El putt');
+    expect(t).toContain('Grip en casa');
+    expect(t).toContain('7 días');
+  });
+});
+
+// --- Rutas con servicios simulados ---------------------------------------------------
+const original = globalThis.fetch;
+afterEach(() => { globalThis.fetch = original; });
+
+function entorno(): Env {
+  return { ASSETS: { fetch: async () => new Response('{}') }, SUPABASE_URL: 'https://sb.test', SUPABASE_CLAVE_PUBLICA: 'pub', MODELO_CADDIE: 'modelo-x', CLAVE_CIFRADO: SECRETO } as unknown as Env;
+}
+
+/** Simula Supabase (con una fila de ajustes en memoria) y Anthropic. */
+function simular(opts: { miembro: boolean; claveValida?: boolean }) {
+  const estado: { fila?: Record<string, unknown>; pedidoAnthropic?: { model: string; system: string } } = {};
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const auth = new Headers(init?.headers).get('authorization');
+    if (url === 'https://sb.test/auth/v1/user') return auth === 'Bearer tok' ? Response.json({ id: 'u1', email: 'a@b.c' }) : new Response('', { status: 401 });
+    if (url.endsWith('/rpc/golf_es_miembro')) return Response.json(opts.miembro);
+    if (url.includes('/rest/v1/golf_ajustes') && init?.method === 'POST') { estado.fila = JSON.parse(String(init.body)); return new Response(null, { status: 201 }); }
+    if (url.includes('/rest/v1/golf_ajustes')) return Response.json(estado.fila ? [estado.fila] : []);
+    if (url.includes('/rest/v1/golf_clases')) return Response.json([{ fecha: '2026-12-01', titulo: 'Putt', trabajado: 'péndulo', a_practicar: 'escalera' }]);
+    if (url.startsWith('https://api.anthropic.com/v1/models')) return new Response('{}', { status: opts.claveValida === false ? 401 : 200 });
+    if (url === 'https://api.anthropic.com/v1/messages') {
+      estado.pedidoAnthropic = JSON.parse(String(init?.body));
+      return Response.json({ content: [{ type: 'text', text: 'Practica la escalera.' }] });
+    }
+    return new Response('no simulado: ' + url, { status: 599 });
+  }) as typeof fetch;
+  return estado;
+}
+
+const llamar = (ruta: string, init: RequestInit & { token?: string } = {}) =>
+  worker.fetch(new Request(`https://aprende-golf.com${ruta}`, { ...init, headers: { authorization: `Bearer ${init.token ?? 'tok'}`, 'content-type': 'application/json' } }), entorno());
+
+describe('rutas /api', () => {
+  test('sin token válido: 401', async () => {
+    simular({ miembro: true });
+    expect((await llamar('/api/clave', { method: 'POST', body: '{}', token: 'malo' })).status).toBe(401);
+  });
+  test('cuenta sin acceso: 403', async () => {
+    simular({ miembro: false });
+    expect((await llamar('/api/clave', { method: 'POST', body: JSON.stringify({ clave: CLAVE }) })).status).toBe(403);
+  });
+  test('clave con mala forma o que Claude no acepta: 400', async () => {
+    simular({ miembro: true, claveValida: false });
+    expect((await llamar('/api/clave', { method: 'POST', body: JSON.stringify({ clave: 'hola' }) })).status).toBe(400);
+    expect((await llamar('/api/clave', { method: 'POST', body: JSON.stringify({ clave: CLAVE }) })).status).toBe(400);
+  });
+  test('guarda la clave cifrada y el Caddie la usa', async () => {
+    const e = simular({ miembro: true });
+    const r = await llamar('/api/clave', { method: 'POST', body: JSON.stringify({ clave: CLAVE }) });
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { pista: string }).pista).toBe('ABCD');
+    expect(String(e.fila!.clave_cifrada)).not.toContain('sk-ant');
+    const c = await llamar('/api/caddie', { method: 'POST', body: JSON.stringify({ modo: 'plan', mensajes: [{ role: 'user', content: 'plan' }] }) });
+    expect(c.status).toBe(200);
+    expect(((await c.json()) as { texto: string }).texto).toBe('Practica la escalera.');
+    expect(e.pedidoAnthropic!.model).toBe('modelo-x');
+    expect(e.pedidoAnthropic!.system).toContain('escalera');
+  });
+  test('Caddie sin clave guardada: 400', async () => {
+    simular({ miembro: true });
+    expect((await llamar('/api/caddie', { method: 'POST', body: JSON.stringify({ mensajes: [{ role: 'user', content: 'hola' }] }) })).status).toBe(400);
+  });
+});

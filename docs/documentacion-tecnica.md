@@ -105,11 +105,27 @@ bun run capturas   # PNG de cada dibujo en capturas/
 - Si el sello de la app abierta no coincide con `/version.json` (navegador o app instalada con una copia vieja), la app muestra «Hay una versión más nueva… Toca para recargar».
 - **Norma:** subir la versión de `package.json` en cada entrega (0.1.1 = sello de versión; 0.2.0 = tres niveles y figuras 3D; 0.3.0 = cuentas, libreta y caddie).
 
+## Cuentas, Libreta y Caddie (0.3.0)
+
+- **Base de datos (provisional):** MyGolf usa el proyecto de Supabase de Naipera («Juegos de cartas», `dxdclwfktzkbgepqinie`) hasta tener uno propio. Sus tablas llevan el prefijo `golf_` (migración `mygolf_inicial`):
+  - `golf_miembros`: lista cerrada de cuentas con acceso. Se añaden a mano (SQL). La función `golf_es_miembro()` lo comprueba.
+  - `golf_clases`: la Libreta (fecha, tema, qué trabajamos, qué practicar).
+  - `golf_ajustes`: la clave de Claude **cifrada por el Worker** y sus 4 últimos caracteres.
+  - RLS: cada uno solo ve y escribe lo suyo, y solo si es miembro; `anon` no tiene permisos. Probado en la base real con una transacción que se deshace.
+  - Las cuentas son las de Naipera (correo y contraseña). MyGolf no permite crear cuentas: un alta nueva crearía también un perfil de Naipera (disparador `al_crear_usuario`).
+- **App:** cliente mínimo sin dependencias (`src/datos/sesion.ts`): entrar, renovar el token, salir, REST y llamadas al Worker. Pantallas `Cuenta.tsx` (entrar y puerta de acceso), `Secciones.tsx` (Ajustes), `Libreta.tsx` y `Caddie.tsx`.
+- **Worker:** solo donde hace falta un secreto, y siempre con el token del usuario (RLS se aplica igual):
+  - `POST /api/clave`: comprueba la forma de la clave y que Anthropic la acepta (listar modelos, gratis), la cifra con AES-GCM (secreto `CLAVE_CIFRADO`, id del usuario como dato asociado) y la guarda. `DELETE /api/clave` la borra.
+  - `POST /api/caddie`: descifra la clave, lee las 8 últimas clases y llama a la API de Mensajes (`MODELO_CADDIE`, por defecto `claude-sonnet-5-5`). Modo `pregunta` o `plan` (plan de 7 días a partir de «a practicar»). La conversación vive en la pestaña (sessionStorage), no se guarda.
+  - `/api/salud` dice si el secreto está configurado (`cifrado: true`).
+- **Secreto:** `CLAVE_CIFRADO` = 32 bytes aleatorios en base64, en Cloudflare → Workers → mygolf → Settings → Variables and Secrets (tipo Secret). Si se cambia, las claves guardadas dejan de leerse y hay que volver a guardarlas.
+- **Pruebas:** `tests/worker.test.ts` (cifrado, conversación y rutas con Supabase y Anthropic simulados). El E2E de las pantallas se hizo con Supabase simulado: desde el entorno de desarrollo no hay red a Supabase.
+
 ## 8. Pendiente
 
 - Opinión de Miguel sobre las figuras 3D antes de extenderlas (chip y putt aún tienen el cuerpo en 2D).
 - (Hecho en 0.2.8: `driver-3d`, hoyo 13, con tee y cabeza grande; `bunker-3d`, hoyo 14, con la arena y la marca de entrada a 5 cm.) Siguiente: el swing animado del driver y del búnker; después, intermedio y avanzado.
 - Limitación del swing 3D: los codos no se doblan (en el final los brazos quedan algo estirados).
 - Revisión de todo el contenido técnico por el profesor.
-- Cuentas, Libreta y Caddie (fase 1).
+- Proyecto de Supabase propio para MyGolf (hoy comparte el de Naipera).
 - Alojar las fuentes en el propio sitio.

@@ -56,6 +56,7 @@ function Charla() {
     setPensando(true);
     try {
       const r = await api<{ texto: string }>('caddie', { method: 'POST', body: JSON.stringify({ modo, mensajes: nuevos, mano }) });
+      if (!r.texto) throw new Error(tx('El Caddie no ha devuelto respuesta. Vuelve a intentarlo.'));
       setMensajes([...nuevos, { role: 'assistant', content: r.texto }]);
     } catch (err) {
       setError((err as Error).message);

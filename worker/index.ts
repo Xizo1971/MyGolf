@@ -114,7 +114,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const r = await claveYClases(s, env, yo.id);
     if (r instanceof Response) return r;
     try {
-      const texto = await preguntar(r.clave, env.MODELO_CADDIE, instruccionesSwing(p, r.clases), [{ role: 'user', content: contenidoSwing(p) }], 1800);
+      const texto = await preguntar(r.clave, env.MODELO_CADDIE, instruccionesSwing(p, r.clases), [{ role: 'user', content: contenidoSwing(p) }], 16000);
       return json({ texto });
     } catch (e) {
       if (e instanceof ErrorCaddie) return error(e.estado, e.message);
@@ -135,7 +135,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const { clave, clases } = r;
     const hoy = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' });
     try {
-      const texto = await preguntar(clave, env.MODELO_CADDIE, instrucciones(modo, clases, mano, hoy), mensajes, modo === 'plan' ? 2000 : 1200);
+      const texto = await preguntar(clave, env.MODELO_CADDIE, instrucciones(modo, clases, mano, hoy), mensajes, modo === 'plan' ? 16000 : 8000);
       return json({ texto });
     } catch (e) {
       if (e instanceof ErrorCaddie) return error(e.estado, e.message);

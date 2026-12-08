@@ -163,3 +163,14 @@ test('GET /api/clave dice si la clave guardada se puede leer', async () => {
   e.fila!.clave_cifrada = await cifrar(CLAVE, otro, 'u1');
   expect(((await (await llamar('/api/clave')).json()) as { estado: string }).estado).toBe('ilegible');
 });
+
+test('respuesta vacía o cortada de Claude', async () => {
+  const { preguntar, ErrorCaddie } = await import('../worker/caddie');
+  const responder = (cuerpo: object) => { globalThis.fetch = (async () => Response.json(cuerpo)) as unknown as typeof fetch; };
+  responder({ content: [{ type: 'thinking', thinking: '' }], stop_reason: 'max_tokens' });
+  await expect(preguntar('k', 'm', 's', [{ role: 'user', content: 'x' }])).rejects.toBeInstanceOf(ErrorCaddie);
+  responder({ content: [], stop_reason: 'refusal' });
+  await expect(preguntar('k', 'm', 's', [{ role: 'user', content: 'x' }])).rejects.toThrow('no ha querido');
+  responder({ content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: 'Hola' }], stop_reason: 'max_tokens' });
+  expect(await preguntar('k', 'm', 's', [{ role: 'user', content: 'x' }])).toContain('se ha cortado');
+});

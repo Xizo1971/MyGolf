@@ -35,7 +35,12 @@ export class ErrorCaddie extends Error {
   constructor(public estado: number, mensaje: string) { super(mensaje); }
 }
 
-/** Llama a la API de Mensajes de Anthropic y devuelve el texto de la respuesta. */
+/**
+ * Llama a la API de Mensajes de Anthropic y devuelve el texto de la respuesta.
+ * Ojo: Claude Sonnet 5.5 piensa antes de responder (pensamiento adaptativo, activo por
+ * defecto) y ese pensamiento cuenta dentro de `max_tokens`: con un límite justo se puede
+ * gastar entero pensando y devolver la respuesta vacía.
+ */
 /** Contenido de un mensaje: texto o bloques (texto e imágenes). */
 export type Contenido = string | ({ type: 'text'; text: string } | { type: 'image'; source: { type: 'base64'; media_type: 'image/jpeg'; data: string } })[];
 
@@ -53,8 +58,17 @@ export async function preguntar(clave: string, modelo: string, sistema: string, 
     if (/credit|balance/i.test(detalle)) throw new ErrorCaddie(402, 'Tu cuenta de la API de Claude no tiene saldo.');
     throw new ErrorCaddie(502, `Claude no ha podido responder (${r.status}). ${detalle}`.trim());
   }
-  const datos = (await r.json()) as { content?: { type: string; text?: string }[] };
-  return (datos.content ?? []).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('\n').trim();
+  const datos = (await r.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string; usage?: Record<string, number> };
+  const texto = (datos.content ?? []).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('\n').trim();
+  // Queda en los registros del Worker (Cloudflare → mygolf → Logs) para ver qué pasó.
+  console.log(JSON.stringify({ caddie: { modelo, stop_reason: datos.stop_reason, uso: datos.usage, caracteres: texto.length } }));
+  if (datos.stop_reason === 'refusal') throw new ErrorCaddie(422, 'Claude no ha querido responder a esto. Prueba con otro vídeo o pregunta.');
+  if (!texto) {
+    throw new ErrorCaddie(502, datos.stop_reason === 'max_tokens'
+      ? 'Claude se ha quedado sin espacio para responder. Vuelve a intentarlo.'
+      : 'Claude no ha devuelto respuesta. Vuelve a intentarlo.');
+  }
+  return datos.stop_reason === 'max_tokens' ? `${texto}\n\n*(La respuesta se ha cortado.)*` : texto;
 }
 
 /** Comprueba que una clave funciona sin gastar nada: listar modelos es gratis. */

@@ -83,6 +83,7 @@ function Analisis() {
         method: 'POST',
         body: JSON.stringify({ fotos: fotos.map((f) => ({ t: f.t, datos: f.datos })), palo, vista, nota, mano }),
       });
+      if (!r.texto) throw new Error(tx('El Caddie no ha devuelto respuesta. Vuelve a intentarlo.'));
       setResultado(r.texto);
     } catch (e) {
       setError((e as Error).message);
@@ -150,7 +151,7 @@ function Analisis() {
               <li key={i}><img src={f.url} alt={tx('Fotograma {0}, segundo {1}', [i + 1, f.t.toFixed(2)])} /><span>{i + 1}</span></li>
             ))}
           </ol>
-          <button className="boton ancho" type="button" onClick={analizar} disabled={estado !== ''}>{estado === 'analizando' ? tx('El caddie está mirando tu swing…') : tx('Analizar con el Caddie')}</button>
+          <button className="boton ancho" type="button" onClick={analizar} disabled={estado !== ''}>{estado === 'analizando' ? tx('El caddie está mirando tu swing… (puede tardar un minuto)') : tx('Analizar con el Caddie')}</button>
           <p className="nota-form">{tx('Responde Claude con tu clave (unos céntimos por análisis). Puede equivocarse: lo que diga tu profe manda.')}</p>
         </div>
       )}

@@ -130,6 +130,12 @@ bun run capturas   # PNG de cada dibujo en capturas/
 - Instrucciones al modelo (`worker/swing.ts`): qué se ve bien, como mucho dos correcciones con el fotograma donde se ven y un ejercicio, lo que no se puede juzgar con fotogramas, y que el profesor manda.
 - Limitación: con 12 fotogramas en 2–3 s hay unos 0,2 s entre fotos; el impacto puede caer entre dos. Vídeos HEVC (iPhone) pueden no leerse en Chrome de escritorio sin el códec.
 
+## Libreta: clases y análisis (0.4.4–0.4.5)
+
+- `golf_clases.tipo`: `clase` (con el profesor) o `analisis` (análisis de vídeo guardado). El Caddie solo recibe como contexto las de tipo `clase`.
+- En un análisis solo se pueden cambiar el tema y «qué tengo que practicar»; el texto y la fecha quedan como los dejó el Caddie. Lo impide también la base de datos (disparador `golf_clases_proteger`, migración `mygolf_proteger_analisis`), y el tipo de una nota no se puede cambiar.
+- La Libreta enseña los análisis completos y con formato, con la hora en que se hicieron (`creado`), y las notas de clase completas con sus saltos de línea.
+
 ## 8. Pendiente
 
 - Opinión de Miguel sobre las figuras 3D antes de extenderlas (chip y putt aún tienen el cuerpo en 2D).

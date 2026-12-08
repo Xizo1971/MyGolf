@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { tx } from '../i18n/t';
 import { rest } from '../datos/sesion';
 import { ConCuenta } from './Cuenta';
+import { Respuesta } from './Caddie';
 import { Nav } from './Nav';
 import { Sello } from './Sello';
 
@@ -13,9 +14,15 @@ export interface Clase {
   trabajado: string;
   a_practicar: string;
   tipo: 'clase' | 'analisis';
+  creado: string;
 }
 
 const hoyISO = () => new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD en hora local
+
+/** Hora local (HH:MM) de una marca de tiempo. */
+export function hora(marca: string): string {
+  return new Date(marca).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+}
 
 export function fechaLarga(iso: string): string {
   const [a, m, d] = iso.split('-').map(Number);
@@ -31,11 +38,15 @@ function Editor({ clase, alTerminar }: { clase: Clase | null; alTerminar: (cambi
   const [ocupado, setOcupado] = useState(false);
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
 
+  const esAnalisis = clase?.tipo === 'analisis';
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
     setOcupado(true);
     setError('');
-    const fila = { fecha, titulo: titulo.trim(), trabajado: trabajado.trim(), a_practicar: aPracticar.trim() };
+    // En un análisis de vídeo solo cambian el tema y «qué tengo que practicar».
+    const fila = esAnalisis
+      ? { titulo: titulo.trim(), a_practicar: aPracticar.trim() }
+      : { fecha, titulo: titulo.trim(), trabajado: trabajado.trim(), a_practicar: aPracticar.trim() };
     try {
       const r = clase
         ? await rest(`golf_clases?id=eq.${clase.id}`, { method: 'PATCH', body: JSON.stringify(fila), headers: { prefer: 'return=minimal' } })
@@ -58,22 +69,33 @@ function Editor({ clase, alTerminar }: { clase: Clase | null; alTerminar: (cambi
 
   return (
     <form className="formulario tarjeta-clase" onSubmit={guardar}>
-      <span className="rotulo verde">{clase ? tx('Editar clase') : tx('Nueva clase')}</span>
-      <label className="campo">
-        <span className="rotulo">{tx('Fecha')}</span>
-        <input type="date" required value={fecha} onChange={(e) => setFecha(e.target.value)} />
-      </label>
+      <span className="rotulo verde">{esAnalisis ? tx('Análisis de vídeo') : clase ? tx('Editar clase') : tx('Nueva clase')}</span>
+      {esAnalisis ? (
+        <p className="rotulo">{fechaLarga(clase.fecha)} · {hora(clase.creado)}</p>
+      ) : (
+        <label className="campo">
+          <span className="rotulo">{tx('Fecha')}</span>
+          <input type="date" required value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        </label>
+      )}
       <label className="campo">
         <span className="rotulo">{tx('Tema de la clase')}</span>
         <input type="text" required maxLength={120} value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder={tx('Por ejemplo: grip y postura')} />
       </label>
-      <label className="campo">
-        <span className="rotulo">{tx('Qué trabajamos')}</span>
-        <textarea rows={4} maxLength={4000} value={trabajado} onChange={(e) => setTrabajado(e.target.value)} placeholder={tx('Lo que te explicó y te corrigió el profe')} />
-      </label>
+      {esAnalisis ? (
+        <div className="campo">
+          <span className="rotulo">{tx('Lo que dijo el Caddie (no se puede cambiar)')}</span>
+          <div className="msj msj-caddie"><Respuesta texto={clase.trabajado} /></div>
+        </div>
+      ) : (
+        <label className="campo">
+          <span className="rotulo">{tx('Qué trabajamos')}</span>
+          <textarea rows={10} maxLength={4000} value={trabajado} onChange={(e) => setTrabajado(e.target.value)} placeholder={tx('Lo que te explicó y te corrigió el profe')} />
+        </label>
+      )}
       <label className="campo">
         <span className="rotulo">{tx('Qué tengo que practicar')}</span>
-        <textarea rows={3} maxLength={4000} value={aPracticar} onChange={(e) => setAPracticar(e.target.value)} placeholder={tx('Los deberes hasta la próxima clase')} />
+        <textarea rows={8} maxLength={4000} value={aPracticar} onChange={(e) => setAPracticar(e.target.value)} placeholder={tx('Los deberes hasta la próxima clase')} />
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="fila-botones">
@@ -95,7 +117,7 @@ function ListaClases() {
   const [editando, setEditando] = useState<Clase | 'nueva' | null>(null);
   const cargar = useCallback(async () => {
     try {
-      const r = await rest('golf_clases?select=id,fecha,titulo,trabajado,a_practicar,tipo&order=fecha.desc,creado.desc');
+      const r = await rest('golf_clases?select=id,fecha,titulo,trabajado,a_practicar,tipo,creado&order=fecha.desc,creado.desc');
       if (!r.ok) throw new Error();
       setClases((await r.json()) as Clase[]);
       setError('');
@@ -116,13 +138,19 @@ function ListaClases() {
       {clases?.length === 0 && <p className="lapiz grande gris">{tx('Todavía no has apuntado ninguna clase. Después de cada una, apunta qué trabajasteis y qué tienes que practicar: el Caddie lo usará para tu plan.')}</p>}
       <ol className="lista-clases">
         {clases?.map((c) => (
-          <li key={c.id}>
-            <button type="button" className="clase" onClick={() => setEditando(c)}>
-              <span className="rotulo">{fechaLarga(c.fecha)}{c.tipo === 'analisis' && <> · <span className="verde">{tx('Caddie, no el profe')}</span></>}</span>
-              <span className="clase-titulo">{c.titulo}</span>
-              {c.trabajado && <span className="clase-texto">{c.trabajado}</span>}
-              {c.a_practicar && <span className="clase-practicar"><span className="lapiz">{tx('A practicar:')}</span> {c.a_practicar}</span>}
-            </button>
+          <li key={c.id} className="clase">
+            <div className="clase-cabeza">
+              <span className="rotulo">
+                {fechaLarga(c.fecha)}
+                {c.tipo === 'analisis' && <> · {hora(c.creado)} · <span className="verde">{tx('Caddie, no el profe')}</span></>}
+              </span>
+              <button type="button" className="enlace-editar" onClick={() => setEditando(c)}>{tx('Editar')}</button>
+            </div>
+            <span className="clase-titulo">{c.titulo}</span>
+            {c.trabajado && (c.tipo === 'analisis'
+              ? <div className="clase-analisis"><Respuesta texto={c.trabajado} /></div>
+              : <span className="clase-texto">{c.trabajado}</span>)}
+            {c.a_practicar && <span className="clase-practicar"><span className="lapiz">{tx('A practicar:')}</span> {c.a_practicar}</span>}
           </li>
         ))}
       </ol>

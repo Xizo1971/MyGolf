@@ -22,6 +22,9 @@ export function Respuesta({ texto }: { texto: string }) {
     <>
       {bloques.map((b, i) => {
         const lineas = b.split('\n').filter((l) => l.trim());
+        if (lineas.length > 0 && lineas.every((l) => /^\s*\d+[.)]\s+/.test(l))) {
+          return <ol key={i}>{lineas.map((l, k) => <li key={k}><Texto t={l.replace(/^\s*\d+[.)]\s+/, '')} /></li>)}</ol>;
+        }
         if (lineas.length > 0 && lineas.every((l) => /^\s*([-•*]|\d+[.)])\s+/.test(l))) {
           return <ul key={i}>{lineas.map((l, k) => <li key={k}><Texto t={l.replace(/^\s*([-•*]|\d+[.)])\s+/, '')} /></li>)}</ul>;
         }

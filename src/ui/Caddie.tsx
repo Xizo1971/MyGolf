@@ -76,6 +76,7 @@ function Charla() {
   }
   return (
     <div className="charla">
+      <a className="boton secundario ancho enlace-video" href="#/video">{tx('Analizar un vídeo de mi swing')}</a>
       {mensajes.length === 0 && (
         <p className="lapiz grande gris">{tx('Pregúntame dudas del curso («¿por qué se me va la bola a la derecha?») o pídeme un plan de práctica a partir de tus clases.')}</p>
       )}

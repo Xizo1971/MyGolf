@@ -36,7 +36,10 @@ export class ErrorCaddie extends Error {
 }
 
 /** Llama a la API de Mensajes de Anthropic y devuelve el texto de la respuesta. */
-export async function preguntar(clave: string, modelo: string, sistema: string, mensajes: Mensaje[], max = 1500): Promise<string> {
+/** Contenido de un mensaje: texto o bloques (texto e imágenes). */
+export type Contenido = string | ({ type: 'text'; text: string } | { type: 'image'; source: { type: 'base64'; media_type: 'image/jpeg'; data: string } })[];
+
+export async function preguntar(clave: string, modelo: string, sistema: string, mensajes: { role: 'user' | 'assistant'; content: Contenido }[], max = 1500): Promise<string> {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': clave, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },

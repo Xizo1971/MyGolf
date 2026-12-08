@@ -8,6 +8,7 @@
 import { VERSION } from '../src/version';
 import { cifrar, descifrar, pareceClave } from './cifrado';
 import { ErrorCaddie, claveFunciona, instrucciones, limpiarMensajes, preguntar, type Clase } from './caddie';
+import { contenidoSwing, instruccionesSwing, validarSwing } from './swing';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -44,6 +45,23 @@ async function esMiembro(s: ReturnType<typeof supa>): Promise<boolean> {
   return r.ok && (await r.json()) === true;
 }
 
+/** La clave de Claude descifrada y las últimas clases del usuario (o la respuesta de error). */
+async function claveYClases(s: ReturnType<typeof supa>, env: Env, usuario: string): Promise<{ clave: string; clases: Clase[] } | Response> {
+  const [rA, rC] = await Promise.all([
+    s.rest(`golf_ajustes?user_id=eq.${usuario}&select=clave_cifrada`),
+    s.rest('golf_clases?select=fecha,titulo,trabajado,a_practicar&order=fecha.desc,creado.desc&limit=8'),
+  ]);
+  const ajustes = rA.ok ? ((await rA.json()) as { clave_cifrada: string | null }[]) : [];
+  const guardada = ajustes[0]?.clave_cifrada;
+  if (!guardada) return error(400, 'Primero guarda tu clave de Claude en Ajustes.');
+  const clases = rC.ok ? ((await rC.json()) as Clase[]) : [];
+  try {
+    return { clave: await descifrar(guardada, env.CLAVE_CIFRADO!, usuario), clases };
+  } catch {
+    return error(400, 'No se ha podido leer tu clave guardada. Vuelve a guardarla en Ajustes.');
+  }
+}
+
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!token) return error(401, 'Tienes que entrar con tu cuenta.');
@@ -77,6 +95,21 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     return r.ok ? json({ ok: true }) : error(500, 'No se ha podido borrar la clave.');
   }
 
+  // Análisis de un swing a partir de fotogramas (el vídeo no sale del móvil).
+  if (url.pathname === '/api/swing' && req.method === 'POST') {
+    const p = validarSwing(await req.json().catch(() => null));
+    if (typeof p === 'string') return error(400, p);
+    const r = await claveYClases(s, env, yo.id);
+    if (r instanceof Response) return r;
+    try {
+      const texto = await preguntar(r.clave, env.MODELO_CADDIE, instruccionesSwing(p, r.clases), [{ role: 'user', content: contenidoSwing(p) }], 1800);
+      return json({ texto });
+    } catch (e) {
+      if (e instanceof ErrorCaddie) return error(e.estado, e.message);
+      return error(502, 'No se ha podido hablar con Claude.');
+    }
+  }
+
   // El Caddie: preguntas sobre el curso o plan de práctica.
   if (url.pathname === '/api/caddie' && req.method === 'POST') {
     const cuerpo = (await req.json().catch(() => ({}))) as { modo?: unknown; mensajes?: unknown; mano?: unknown };
@@ -85,20 +118,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (!mensajes) return error(400, 'Conversación no válida.');
     const mano = cuerpo.mano === 'zurdo' ? 'zurdo' : 'diestro';
 
-    const [rA, rC] = await Promise.all([
-      s.rest(`golf_ajustes?user_id=eq.${yo.id}&select=clave_cifrada`),
-      s.rest('golf_clases?select=fecha,titulo,trabajado,a_practicar&order=fecha.desc,creado.desc&limit=8'),
-    ]);
-    const ajustes = rA.ok ? ((await rA.json()) as { clave_cifrada: string | null }[]) : [];
-    const guardada = ajustes[0]?.clave_cifrada;
-    if (!guardada) return error(400, 'Primero guarda tu clave de Claude en Ajustes.');
-    const clases = rC.ok ? ((await rC.json()) as Clase[]) : [];
-    let clave: string;
-    try {
-      clave = await descifrar(guardada, env.CLAVE_CIFRADO, yo.id);
-    } catch {
-      return error(400, 'No se ha podido leer tu clave guardada. Vuelve a guardarla en Ajustes.');
-    }
+    const r = await claveYClases(s, env, yo.id);
+    if (r instanceof Response) return r;
+    const { clave, clases } = r;
     const hoy = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' });
     try {
       const texto = await preguntar(clave, env.MODELO_CADDIE, instrucciones(modo, clases, mano, hoy), mensajes, modo === 'plan' ? 2000 : 1200);
@@ -120,7 +142,7 @@ export default {
       const sello = r.ok ? ((await r.json()) as Record<string, string>) : { version: VERSION };
       return json({ ok: true, ...sello, cifrado: Boolean(env.CLAVE_CIFRADO) });
     }
-    if (url.pathname === '/api/clave' || url.pathname === '/api/caddie') return api(req, env, url);
+    if (['/api/clave', '/api/caddie', '/api/swing'].includes(url.pathname)) return api(req, env, url);
     if (url.pathname.startsWith('/api/')) return error(404, 'No existe');
     return env.ASSETS.fetch(req);
   },

@@ -1,6 +1,6 @@
 # MyGolf · Hoja de ruta
 
-*aprende-golf.com · actualizado el 6 de diciembre de 2026*
+*aprende-golf.com · actualizado el 8 de diciembre de 2026*
 
 Etiquetas: **[Decidido]** lo ha decidido Miguel · **[Propuesta]** pendiente de confirmar · **[Futuro]** apuntado para más adelante, no se construye ahora.
 
@@ -38,3 +38,4 @@ Etiquetas: **[Decidido]** lo ha decidido Miguel · **[Propuesta]** pendiente de 
 - [Futuro] Otros idiomas.
 
 - [Hecho, 0.3.0] Cuentas (las de Naipera, con lista cerrada), Libreta y Caddie con la clave de Claude de cada uno cifrada en el servidor. Provisional: base de datos compartida con Naipera hasta decidir la definitiva.
+- [Hecho, 0.4.0] Analizar un vídeo del swing: fotogramas sacados en el móvil, análisis de Claude con la clave de cada uno, sin guardar el vídeo.

@@ -111,3 +111,44 @@ describe('rutas /api', () => {
     expect((await llamar('/api/caddie', { method: 'POST', body: JSON.stringify({ mensajes: [{ role: 'user', content: 'hola' }] }) })).status).toBe(400);
   });
 });
+
+// --- Análisis de vídeo ---------------------------------------------------------------
+import { contenidoSwing, instruccionesSwing, validarSwing } from '../worker/swing';
+import { instantes, reducir, tokensImagen } from '../src/video/fotogramas';
+
+describe('análisis de swing', () => {
+  const foto = (t: number) => ({ t, datos: 'QUJD' });
+  test('valida la petición', () => {
+    expect(validarSwing({ fotos: [foto(0)] })).toContain('entre 4');
+    expect(validarSwing({ fotos: Array.from({ length: 13 }, (_, i) => foto(i)) })).toContain('entre 4');
+    expect(validarSwing({ fotos: [foto(0), foto(1), foto(2), { t: 3, datos: '<script>' }] })).toContain('no válido');
+    const p = validarSwing({ fotos: [0, 1, 2, 3].map(foto), palo: 'driver', vista: 'nada', mano: 'zurdo', nota: 'x'.repeat(900) });
+    expect(typeof p).toBe('object');
+    if (typeof p === 'object') { expect(p.vista).toBe('otra'); expect(p.nota.length).toBe(500); expect(p.mano).toBe('zurdo'); }
+  });
+  test('cada imagen va con su número y segundo', () => {
+    const p = validarSwing({ fotos: [0, 0.2, 0.4, 0.6].map(foto), palo: 'hierro', vista: 'frente' });
+    if (typeof p === 'string') throw new Error(p);
+    const c = contenidoSwing(p) as { type: string; text?: string }[];
+    expect(c.filter((b) => b.type === 'image').length).toBe(4);
+    expect(c[0]!.text).toBe('Fotograma 1 (segundo 0.00)');
+    expect(instruccionesSwing(p, [])).toContain('Lo que no puedo ver');
+  });
+  test('instantes y tamaño de los fotogramas', () => {
+    expect(instantes(1, 3.2, 12)).toHaveLength(12);
+    expect(instantes(1, 3.2, 12)[11]).toBe(3.2);
+    expect(reducir(1080, 1920, 784)).toEqual({ ancho: 441, alto: 784 });
+    expect(reducir(400, 300, 784)).toEqual({ ancho: 400, alto: 300 });
+    // 12 fotogramas de 441×784: unos 5.400 tokens (por debajo del límite por imagen de 1.568).
+    expect(tokensImagen(441, 784)).toBe(16 * 28);
+  });
+});
+
+test('ruta /api/swing con servicios simulados', async () => {
+  const e = simular({ miembro: true });
+  await llamar('/api/clave', { method: 'POST', body: JSON.stringify({ clave: CLAVE }) });
+  const r = await llamar('/api/swing', { method: 'POST', body: JSON.stringify({ fotos: [0, 0.2, 0.4, 0.6].map((t) => ({ t, datos: 'QUJD' })), palo: 'hierro', vista: 'detras' }) });
+  expect(r.status).toBe(200);
+  expect(e.pedidoAnthropic!.system).toContain('desde detrás de la línea');
+  expect(((await llamar('/api/swing', { method: 'POST', body: '{}' })).status)).toBe(400);
+});

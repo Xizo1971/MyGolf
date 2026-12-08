@@ -121,6 +121,14 @@ bun run capturas   # PNG de cada dibujo en capturas/
 - **Secreto:** `CLAVE_CIFRADO` = 32 bytes aleatorios en base64, en Cloudflare → Workers → mygolf → Settings → Variables and Secrets (tipo Secret). Si se cambia, las claves guardadas dejan de leerse y hay que volver a guardarlas.
 - **Pruebas:** `tests/worker.test.ts` (cifrado, conversación y rutas con Supabase y Anthropic simulados). El E2E de las pantallas se hizo con Supabase simulado: desde el entorno de desarrollo no hay red a Supabase.
 
+## Análisis de vídeo (0.4.0)
+
+- Pantalla `#/video` (desde el Caddie). El vídeo **no se sube ni se guarda**: se abre en el navegador con una URL local, el usuario marca inicio y final del golpe y la app saca 12 fotogramas JPEG (lado largo 784 px, calidad 0,82) con un `<canvas>` (`src/video/fotogramas.ts`).
+- Se ven antes de enviar («Esto es lo que verá el Caddie»). Viajan al Worker (`POST /api/swing`, máx. 12, 400 KB cada uno en base64) y de ahí a Claude como imágenes, cada una con su número y segundo. Nada se guarda; el texto del análisis se puede guardar en la Libreta.
+- La API de Claude recibe imágenes, no vídeo. Coste: un token por bloque de 28×28 px → 441×784 = 448 tokens por fotograma, unos 5.400 por análisis; con Claude Sonnet 5.5 ($2/MTok de entrada, $10/MTok de salida) sale por unos 3 céntimos de dólar con una respuesta de unos 1.500 tokens (cálculo, no medido).
+- Instrucciones al modelo (`worker/swing.ts`): qué se ve bien, como mucho dos correcciones con el fotograma donde se ven y un ejercicio, lo que no se puede juzgar con fotogramas, y que el profesor manda.
+- Limitación: con 12 fotogramas en 2–3 s hay unos 0,2 s entre fotos; el impacto puede caer entre dos. Vídeos HEVC (iPhone) pueden no leerse en Chrome de escritorio sin el códec.
+
 ## 8. Pendiente
 
 - Opinión de Miguel sobre las figuras 3D antes de extenderlas (chip y putt aún tienen el cuerpo en 2D).

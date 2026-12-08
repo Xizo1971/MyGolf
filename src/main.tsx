@@ -6,6 +6,7 @@ import { HoyoPantalla } from './ui/HoyoPantalla';
 import { Ajustes } from './ui/Secciones';
 import { Libreta } from './ui/Libreta';
 import { Caddie } from './ui/Caddie';
+import { Video } from './ui/Video';
 import { esNivel } from './curso';
 
 function useRuta(): string {
@@ -27,6 +28,7 @@ function App() {
   if (ruta === '/ajustes') return <Ajustes />;
   if (ruta === '/libreta') return <Libreta />;
   if (ruta === '/caddie') return <Caddie />;
+  if (ruta === '/video') return <Video />;
   return <Recorrido />;
 }
 

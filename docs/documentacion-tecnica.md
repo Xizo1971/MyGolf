@@ -128,6 +128,7 @@ bun run capturas   # PNG de cada dibujo en capturas/
 - La API de Claude recibe imágenes, no vídeo. Coste: un token por bloque de 28×28 px → 441×784 = 448 tokens por fotograma, unos 5.400 por análisis; con Claude Sonnet 5.5 ($2/MTok de entrada, $10/MTok de salida) sale por unos 3 céntimos de dólar con una respuesta de unos 1.500 tokens, más lo que piense el modelo (cálculo, no medido).
 - Claude Sonnet 5.5 piensa antes de responder (pensamiento adaptativo, activo por defecto) y ese pensamiento cuenta en `max_tokens`. Con 1.800 se gastaba entero pensando y la respuesta llegaba vacía (0.4.2); desde la 0.4.3: 16.000 para vídeo y plan, 8.000 para preguntas. El Worker registra `stop_reason` y el uso de tokens en los logs.
 - Instrucciones al modelo (`worker/swing.ts`): qué se ve bien, como mucho dos correcciones con el fotograma donde se ven y un ejercicio, lo que no se puede juzgar con fotogramas, y que el profesor manda.
+- (0.4.6) Cada punto y cada corrección empieza por `[confianza: alta|media|baja]`; una confianza baja no quita la corrección. La app lo pinta como ●●● / ●●○ / ●○○ con una leyenda (`Respuesta` en Caddie.tsx), también en los análisis guardados en la Libreta.
 - Limitación: con 12 fotogramas en 2–3 s hay unos 0,2 s entre fotos; el impacto puede caer entre dos. Vídeos HEVC (iPhone) pueden no leerse en Chrome de escritorio sin el códec.
 
 ## Libreta: clases y análisis (0.4.4–0.4.5)

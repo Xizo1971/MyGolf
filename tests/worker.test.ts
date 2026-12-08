@@ -174,3 +174,13 @@ test('respuesta vacía o cortada de Claude', async () => {
   responder({ content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: 'Hola' }], stop_reason: 'max_tokens' });
   expect(await preguntar('k', 'm', 's', [{ role: 'user', content: 'x' }])).toContain('se ha cortado');
 });
+
+test('las instrucciones del análisis piden confianza en cada punto sin quitar correcciones', () => {
+  const p = validarSwing({ fotos: [0, 0.2, 0.4, 0.6].map((t) => ({ t, datos: 'QUJD' })) });
+  if (typeof p === 'string') throw new Error(p);
+  const t = instruccionesSwing(p, []);
+  expect(t).toContain('[confianza: alta]');
+  expect(t).toContain('[confianza: baja]');
+  expect(t).toContain('no es motivo para quitar una corrección');
+  expect(t).toContain('como mucho dos cosas');
+});

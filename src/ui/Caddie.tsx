@@ -15,21 +15,48 @@ function leerConversacion(): Mensaje[] {
   try { return JSON.parse(sessionStorage.getItem(SS) ?? '[]') as Mensaje[]; } catch { return []; }
 }
 
-/** Respuesta del Caddie: párrafos y listas con guion, con **negritas**. */
+type Nivel = 'alta' | 'media' | 'baja';
+const MARCA = /^\s*\[confianza:?\s*(alta|media|baja)\]\s*/i;
+const PUNTOS: Record<Nivel, number> = { alta: 3, media: 2, baja: 1 };
+
+/** Grado de confianza: tres puntos (llenos según el nivel) y la palabra. */
+export function Confianza({ nivel }: { nivel: Nivel }) {
+  const n = PUNTOS[nivel];
+  return (
+    <span className={`confianza confianza-${nivel}`} title={tx('Confianza {0}', [nivel])}>
+      <span aria-hidden="true">{'●'.repeat(n)}{'○'.repeat(3 - n)}</span> {tx(nivel)}
+    </span>
+  );
+}
+
+/** Una línea con su marca de confianza delante (si la tiene). */
+function Linea({ t }: { t: string }) {
+  const m = MARCA.exec(t);
+  if (!m) return <Texto t={t} />;
+  return <><Confianza nivel={m[1]!.toLowerCase() as Nivel} /> <Texto t={t.slice(m[0].length)} /></>;
+}
+
+/** Respuesta del Caddie: párrafos y listas, con **negritas** y marcas de confianza. */
 export function Respuesta({ texto }: { texto: string }) {
   const bloques = texto.split(/\n\s*\n/);
+  const conMarcas = /\[confianza:?\s*(alta|media|baja)\]/i.test(texto);
   return (
     <>
       {bloques.map((b, i) => {
         const lineas = b.split('\n').filter((l) => l.trim());
         if (lineas.length > 0 && lineas.every((l) => /^\s*\d+[.)]\s+/.test(l))) {
-          return <ol key={i}>{lineas.map((l, k) => <li key={k}><Texto t={l.replace(/^\s*\d+[.)]\s+/, '')} /></li>)}</ol>;
+          return <ol key={i}>{lineas.map((l, k) => <li key={k}><Linea t={l.replace(/^\s*\d+[.)]\s+/, '')} /></li>)}</ol>;
         }
         if (lineas.length > 0 && lineas.every((l) => /^\s*([-•*]|\d+[.)])\s+/.test(l))) {
-          return <ul key={i}>{lineas.map((l, k) => <li key={k}><Texto t={l.replace(/^\s*([-•*]|\d+[.)])\s+/, '')} /></li>)}</ul>;
+          return <ul key={i}>{lineas.map((l, k) => <li key={k}><Linea t={l.replace(/^\s*([-•*]|\d+[.)])\s+/, '')} /></li>)}</ul>;
         }
-        return <p key={i}>{lineas.map((l, k) => <span key={k}>{k > 0 && <br />}<Texto t={l} /></span>)}</p>;
+        return <p key={i}>{lineas.map((l, k) => <span key={k}>{k > 0 && <br />}<Linea t={l} /></span>)}</p>;
       })}
+      {conMarcas && (
+        <p className="leyenda-confianza">
+          {tx('Confianza:')} <Confianza nivel="alta" /> {tx('se ve claro')} · <Confianza nivel="media" /> {tx('se ve, con dudas')} · <Confianza nivel="baja" /> {tx('impresión sin confirmar')}
+        </p>
+      )}
     </>
   );
 }

@@ -53,6 +53,12 @@ Recibes ${p.fotos.length} fotogramas de un mismo golpe con ${PALOS[p.palo]}, gra
 Cómo responder (en español de España, claro, sin jerga sin explicar; **negrita** solo para lo clave; sin tablas ni encabezados con #):
 1. **Qué se ve bien**: una o dos cosas concretas.
 2. **Lo primero a corregir**: como mucho dos cosas, las que más influyen, cada una con en qué fotograma se ve (por ejemplo «en el fotograma 4»), por qué importa y un ejercicio sencillo para practicarlo. Si viene al caso, remite a su hoyo del curso de Principiante (${temas}).
+
+Grado de confianza: empieza CADA punto de «Qué se ve bien» y CADA corrección con una de estas tres marcas, exactamente así, y nada más delante:
+- [confianza: alta] → se ve con claridad en varios fotogramas y el ángulo de la cámara permite juzgarlo.
+- [confianza: media] → se ve en uno o dos fotogramas, o el ángulo o la nitidez lo dificultan algo.
+- [confianza: baja] → es una impresión que el ángulo o la calidad no permiten confirmar.
+Elige la marca con honestidad. Una confianza baja no es motivo para quitar una corrección: inclúyela igual con su marca.
 3. **Lo que no puedo ver**: di con franqueza qué no se puede juzgar con estos fotogramas (la cara del palo en el impacto, la velocidad, el ritmo, lo que tape el ángulo de la cámara).
 4. Una línea final: qué preguntarle al profesor en la próxima clase.
 

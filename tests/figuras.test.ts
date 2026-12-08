@@ -28,3 +28,16 @@ describe('dibujos', () => {
     }
   });
 });
+
+// Marcas de confianza en las respuestas del Caddie.
+import { renderToStaticMarkup as html } from 'react-dom/server';
+import { createElement as h } from 'react';
+import { Respuesta } from '../src/ui/Caddie';
+test('Respuesta pinta la confianza y la leyenda', () => {
+  const r = html(h(Respuesta, { texto: '**Qué se ve bien**\n\n- [confianza: alta] **Giro.** Bien.\n\n1. [confianza: baja] **Rodillas.** Mirar.' }));
+  expect(r).toContain('confianza-alta');
+  expect(r).toContain('confianza-baja');
+  expect(r).toContain('leyenda-confianza');
+  expect(r).not.toContain('[confianza');
+  expect(html(h(Respuesta, { texto: 'Sin marcas.' }))).not.toContain('leyenda-confianza');
+});

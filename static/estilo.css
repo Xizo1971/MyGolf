@@ -213,3 +213,11 @@ button { font: inherit; }
 .hoja-contactos span { position: absolute; left: 3px; top: 3px; background: var(--papel); font-family: var(--f-rotulo); font-weight: 700; font-size: 12px; padding: 0 4px; }
 .enlace-video { margin-top: 0; text-decoration: none; text-align: center; }
 .cabecera-seccion a.rotulo { text-decoration: none; }
+
+/* Grado de confianza en los análisis */
+.confianza { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; margin-right: 2px; border: 1px solid currentColor; font-family: var(--f-rotulo); font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; vertical-align: 1px; }
+.confianza span { letter-spacing: 1px; }
+.confianza-alta { color: var(--verde); }
+.confianza-media { color: #9A6B12; }
+.confianza-baja { color: var(--bandera-texto); }
+.leyenda-confianza { margin-top: 10px !important; padding-top: 8px; border-top: 1px dotted var(--borde); font-size: 13px; color: var(--gris); line-height: 1.9; }

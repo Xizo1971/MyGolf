@@ -27,7 +27,7 @@ Ahora te pide un plan de práctica para los próximos 7 días (hoy es ${hoy}). B
 El curso de la app (nivel, número de hoyo, título, objetivo y puntos):
 ${resumenCurso()}
 
-Sus últimas clases (de la más reciente a la más antigua):
+Sus últimas clases con el profesor (de la más reciente a la más antigua):
 ${notas}`;
 }
 

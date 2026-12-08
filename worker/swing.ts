@@ -63,7 +63,7 @@ Reglas:
 - Nada de consejos médicos: si se aprecia una postura que pueda hacer daño, recomienda consultarlo con el profesor.
 - No identifiques ni describas a la persona más allá de su postura y su movimiento.
 
-Sus últimas clases:
+Sus últimas clases con el profesor:
 ${notas}`;
 }
 

@@ -49,7 +49,8 @@ async function esMiembro(s: ReturnType<typeof supa>): Promise<boolean> {
 async function claveYClases(s: ReturnType<typeof supa>, env: Env, usuario: string): Promise<{ clave: string; clases: Clase[] } | Response> {
   const [rA, rC] = await Promise.all([
     s.rest(`golf_ajustes?user_id=eq.${usuario}&select=clave_cifrada`),
-    s.rest('golf_clases?select=fecha,titulo,trabajado,a_practicar&order=fecha.desc,creado.desc&limit=8'),
+    // Solo las clases con el profesor: los análisis de vídeo guardados no son indicaciones suyas.
+    s.rest('golf_clases?select=fecha,titulo,trabajado,a_practicar&tipo=eq.clase&order=fecha.desc,creado.desc&limit=8'),
   ]);
   const ajustes = rA.ok ? ((await rA.json()) as { clave_cifrada: string | null }[]) : [];
   const guardada = ajustes[0]?.clave_cifrada;

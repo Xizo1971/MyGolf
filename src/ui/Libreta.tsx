@@ -12,6 +12,7 @@ export interface Clase {
   titulo: string;
   trabajado: string;
   a_practicar: string;
+  tipo: 'clase' | 'analisis';
 }
 
 const hoyISO = () => new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD en hora local
@@ -94,7 +95,7 @@ function ListaClases() {
   const [editando, setEditando] = useState<Clase | 'nueva' | null>(null);
   const cargar = useCallback(async () => {
     try {
-      const r = await rest('golf_clases?select=id,fecha,titulo,trabajado,a_practicar&order=fecha.desc,creado.desc');
+      const r = await rest('golf_clases?select=id,fecha,titulo,trabajado,a_practicar,tipo&order=fecha.desc,creado.desc');
       if (!r.ok) throw new Error();
       setClases((await r.json()) as Clase[]);
       setError('');
@@ -117,7 +118,7 @@ function ListaClases() {
         {clases?.map((c) => (
           <li key={c.id}>
             <button type="button" className="clase" onClick={() => setEditando(c)}>
-              <span className="rotulo">{fechaLarga(c.fecha)}</span>
+              <span className="rotulo">{fechaLarga(c.fecha)}{c.tipo === 'analisis' && <> · <span className="verde">{tx('Caddie, no el profe')}</span></>}</span>
               <span className="clase-titulo">{c.titulo}</span>
               {c.trabajado && <span className="clase-texto">{c.trabajado}</span>}
               {c.a_practicar && <span className="clase-practicar"><span className="lapiz">{tx('A practicar:')}</span> {c.a_practicar}</span>}

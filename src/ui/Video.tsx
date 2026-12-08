@@ -96,7 +96,7 @@ function Analisis() {
     const r = await rest('golf_clases', {
       method: 'POST',
       headers: { prefer: 'return=minimal' },
-      body: JSON.stringify({ titulo: tx('Análisis de vídeo · {0}', [nombre]), trabajado: resultado.slice(0, 4000), a_practicar: '' }),
+      body: JSON.stringify({ tipo: 'analisis', titulo: tx('Análisis de vídeo · {0}', [nombre]), trabajado: resultado.slice(0, 4000), a_practicar: '' }),
     }).catch(() => null);
     if (r?.ok) setGuardado(true); else setError(tx('No se ha podido guardar en la Libreta.'));
   };

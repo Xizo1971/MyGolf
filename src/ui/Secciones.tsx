@@ -1,7 +1,7 @@
 // Ajustes: con qué mano juegas, la cuenta y la clave de Claude.
 import { useEffect, useState, type FormEvent } from 'react';
 import { tx } from '../i18n/t';
-import { api, rest, salir, useSesion } from '../datos/sesion';
+import { api, salir, useSesion } from '../datos/sesion';
 import { ConCuenta, FormEntrar } from './Cuenta';
 import { Nav, type Pestana } from './Nav';
 import { useMano, type Mano } from './preferencias';
@@ -9,13 +9,13 @@ import { Sello } from './Sello';
 
 function ClaveClaude() {
   const [pista, setPista] = useState<string | null | undefined>(undefined);
+  const [ilegible, setIlegible] = useState(false);
   const [clave, setClave] = useState('');
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   useEffect(() => {
-    rest('golf_ajustes?select=clave_pista')
-      .then((r) => (r.ok ? r.json() : []))
-      .then((f: { clave_pista: string | null }[]) => setPista(f[0]?.clave_pista ?? null))
+    api<{ estado: 'ninguna' | 'ok' | 'ilegible'; pista?: string | null }>('clave')
+      .then((r) => { setPista(r.estado === 'ninguna' ? null : (r.pista ?? '····')); setIlegible(r.estado === 'ilegible'); })
       .catch(() => setPista(null));
   }, []);
   const guardar = async (e: FormEvent) => {
@@ -25,6 +25,7 @@ function ClaveClaude() {
     try {
       const r = await api<{ pista: string }>('clave', { method: 'POST', body: JSON.stringify({ clave }) });
       setPista(r.pista);
+      setIlegible(false);
       setClave('');
     } catch (err) {
       setError((err as Error).message);
@@ -48,7 +49,9 @@ function ClaveClaude() {
     <>
       {pista ? (
         <div className="fila-clave">
-          <p>{tx('Clave guardada, termina en «{0}».', [pista])}</p>
+          <p>{ilegible
+            ? <span className="error">{tx('La clave que termina en «{0}» ya no se puede usar: se guardó con un secreto del servidor que ha cambiado. Escríbela otra vez abajo.', [pista])}</span>
+            : tx('Clave guardada, termina en «{0}».', [pista])}</p>
           <button className="boton secundario" type="button" onClick={borrar} disabled={ocupado}>{tx('Borrar')}</button>
         </div>
       ) : (

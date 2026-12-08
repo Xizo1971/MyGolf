@@ -58,7 +58,7 @@ async function claveYClases(s: ReturnType<typeof supa>, env: Env, usuario: strin
   try {
     return { clave: await descifrar(guardada, env.CLAVE_CIFRADO!, usuario), clases };
   } catch {
-    return error(400, 'No se ha podido leer tu clave guardada. Vuelve a guardarla en Ajustes.');
+    return error(400, 'Tu clave se guardó con un secreto del servidor que ya no existe. Escríbela otra vez en Ajustes.');
   }
 }
 
@@ -85,6 +85,18 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     });
     if (!r.ok) return error(500, 'No se ha podido guardar la clave.');
     return json({ ok: true, pista: fila.clave_pista });
+  }
+  // Estado de la clave guardada: si no hay, si se puede leer o si hay que volver a guardarla.
+  if (url.pathname === '/api/clave' && req.method === 'GET') {
+    const r = await s.rest(`golf_ajustes?user_id=eq.${yo.id}&select=clave_cifrada,clave_pista`);
+    const fila = r.ok ? ((await r.json()) as { clave_cifrada: string | null; clave_pista: string | null }[])[0] : undefined;
+    if (!fila?.clave_cifrada) return json({ estado: 'ninguna' });
+    try {
+      await descifrar(fila.clave_cifrada, env.CLAVE_CIFRADO, yo.id);
+      return json({ estado: 'ok', pista: fila.clave_pista });
+    } catch {
+      return json({ estado: 'ilegible', pista: fila.clave_pista });
+    }
   }
   if (url.pathname === '/api/clave' && req.method === 'DELETE') {
     const r = await s.rest(`golf_ajustes?user_id=eq.${yo.id}`, {

@@ -152,3 +152,14 @@ test('ruta /api/swing con servicios simulados', async () => {
   expect(e.pedidoAnthropic!.system).toContain('desde detrás de la línea');
   expect(((await llamar('/api/swing', { method: 'POST', body: '{}' })).status)).toBe(400);
 });
+
+test('GET /api/clave dice si la clave guardada se puede leer', async () => {
+  const e = simular({ miembro: true });
+  expect(await (await llamar('/api/clave')).json()).toEqual({ estado: 'ninguna' });
+  await llamar('/api/clave', { method: 'POST', body: JSON.stringify({ clave: CLAVE }) });
+  expect(await (await llamar('/api/clave')).json()).toEqual({ estado: 'ok', pista: 'ABCD' });
+  // Cifrada con otro secreto (el que había antes de cambiarlo): ilegible.
+  const otro = btoa(String.fromCharCode(...new Uint8Array(32).fill(9)));
+  e.fila!.clave_cifrada = await cifrar(CLAVE, otro, 'u1');
+  expect(((await (await llamar('/api/clave')).json()) as { estado: string }).estado).toBe('ilegible');
+});

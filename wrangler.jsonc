@@ -15,6 +15,8 @@
     { "pattern": "www.aprende-golf.com", "custom_domain": true }
   ],
   "observability": { "enabled": true },
+  // Secretos que el Worker necesita (el valor no va aquí): si falta alguno, el despliegue falla.
+  "secrets": { "required": ["CLAVE_CIFRADO"] },
   // Públicos. El secreto CLAVE_CIFRADO va aparte: npx wrangler secret put CLAVE_CIFRADO
   "vars": {
     "SUPABASE_URL": "https://dxdclwfktzkbgepqinie.supabase.co",

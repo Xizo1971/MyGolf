@@ -113,7 +113,7 @@ describe('rutas /api', () => {
 });
 
 // --- Análisis de vídeo ---------------------------------------------------------------
-import { contenidoSwing, instruccionesSwing, validarSwing } from '../worker/swing';
+import { contenidoSwing, instruccionesSwing, leerAnalisis, validarSwing } from '../worker/swing';
 import { instantes, reducir, tokensImagen } from '../src/video/fotogramas';
 
 describe('análisis de swing', () => {
@@ -123,12 +123,12 @@ describe('análisis de swing', () => {
     expect(validarSwing({ fotos: Array.from({ length: 37 }, (_, i) => foto(i)) })).toContain('entre 4');
     expect(typeof validarSwing({ fotos: Array.from({ length: 36 }, (_, i) => foto(i)) })).toBe('object');
     expect(validarSwing({ fotos: [foto(0), foto(1), foto(2), { t: 3, datos: '<script>' }] })).toContain('no válido');
-    const p = validarSwing({ fotos: [0, 1, 2, 3].map(foto), palo: 'driver', vista: 'nada', mano: 'zurdo', nota: 'x'.repeat(900) });
+    const p = validarSwing({ fotos: [0, 1, 2, 3].map(foto), golpe: 'nada', vista: 'nada', mano: 'zurdo', nota: 'x'.repeat(900) });
     expect(typeof p).toBe('object');
-    if (typeof p === 'object') { expect(p.vista).toBe('otra'); expect(p.nota.length).toBe(500); expect(p.mano).toBe('zurdo'); }
+    if (typeof p === 'object') { expect(p.golpe).toBeNull(); expect(p.vista).toBe('otra'); expect(p.nota.length).toBe(500); expect(p.mano).toBe('zurdo'); }
   });
   test('cada imagen va con su número y segundo', () => {
-    const p = validarSwing({ fotos: [0, 0.2, 0.4, 0.6].map(foto), palo: 'hierro', vista: 'frente' });
+    const p = validarSwing({ fotos: [0, 0.2, 0.4, 0.6].map(foto), golpe: 'chip', vista: 'frente' });
     if (typeof p === 'string') throw new Error(p);
     const c = contenidoSwing(p) as { type: string; text?: string }[];
     expect(c.filter((b) => b.type === 'image').length).toBe(4);
@@ -148,7 +148,7 @@ describe('análisis de swing', () => {
 test('ruta /api/swing con servicios simulados', async () => {
   const e = simular({ miembro: true });
   await llamar('/api/clave', { method: 'POST', body: JSON.stringify({ clave: CLAVE }) });
-  const r = await llamar('/api/swing', { method: 'POST', body: JSON.stringify({ fotos: [0, 0.2, 0.4, 0.6].map((t) => ({ t, datos: 'QUJD' })), palo: 'hierro', vista: 'detras' }) });
+  const r = await llamar('/api/swing', { method: 'POST', body: JSON.stringify({ fotos: [0, 0.2, 0.4, 0.6].map((t) => ({ t, datos: 'QUJD' })), golpe: 'completo', vista: 'detras' }) });
   expect(r.status).toBe(200);
   expect(e.pedidoAnthropic!.system).toContain('desde detrás de la línea');
   expect(((await llamar('/api/swing', { method: 'POST', body: '{}' })).status)).toBe(400);
@@ -184,4 +184,27 @@ test('las instrucciones del análisis piden confianza en cada punto sin quitar c
   expect(t).toContain('[confianza: baja]');
   expect(t).toContain('no es motivo para quitar una corrección');
   expect(t).toContain('como mucho dos cosas');
+});
+
+describe('tipo de golpe', () => {
+  const fotos = [0, 0.2, 0.4, 0.6].map((t) => ({ t, datos: 'QUJD' }));
+  test('sin golpe, pide detectarlo o decir «desconocido»', () => {
+    const p = validarSwing({ fotos });
+    if (typeof p === 'string') throw new Error(p);
+    const t = instruccionesSwing(p, []);
+    expect(t).toContain('GOLPE: desconocido');
+    expect(t).toContain('putt:');
+    expect(t).toContain('bunker:');
+  });
+  test('con golpe, lo analiza como tal', () => {
+    const p = validarSwing({ fotos, golpe: 'putt' });
+    if (typeof p === 'string') throw new Error(p);
+    expect(instruccionesSwing(p, [])).toContain('El jugador dice que es un **putt**');
+  });
+  test('lee la primera línea', () => {
+    expect(leerAnalisis('GOLPE: chip\n**Qué se ve bien**')).toEqual({ golpe: 'chip', texto: '**Qué se ve bien**' });
+    expect(leerAnalisis('**GOLPE: búnker**\nTexto')).toEqual({ golpe: 'bunker', texto: 'Texto' });
+    expect(leerAnalisis('GOLPE: desconocido\nNo se ve el palo.')).toEqual({ golpe: 'desconocido', texto: 'No se ve el palo.' });
+    expect(leerAnalisis('Sin línea')).toEqual({ golpe: null, texto: 'Sin línea' });
+  });
 });

@@ -132,6 +132,12 @@ bun run capturas   # PNG de cada dibujo en capturas/
 - (0.4.7) Se pueden pedir 12, 24 (por defecto) o 36 fotogramas; el Worker admite hasta 36. Por encima de 20 imágenes la API exige que ninguna pase de 2000 px (las nuestras tienen 784). El aviso de ventana larga pasa de 4 a 8 s. Con 36 fotos en 2,6 s queda una cada 0,07 s; un vídeo a 30 fps tiene un fotograma cada 0,033 s, así que pedir más no aportaría casi nada.
 - Limitación: con pocas fotos y una ventana larga el impacto puede caer entre dos. Vídeos HEVC (iPhone) pueden no leerse en Chrome de escritorio sin el códec.
 
+## Cualquier golpe (0.4.8)
+
+- El análisis de vídeo sirve para putt, chip, pitch, búnker, swing completo y salida con driver (`GOLPES` en `worker/swing.ts`, cada uno con en qué fijarse y su hoyo del curso).
+- «Qué golpe es»: por defecto «Que lo detecte el Caddie». Claude responde con una primera línea `GOLPE: <clave>`; si no está seguro, solo `GOLPE: desconocido` y el motivo. El Worker separa esa línea (`leerAnalisis`) y devuelve `{ golpe, texto }`. Con `desconocido`, la app pregunta qué golpe es y repite el análisis con las mismas fotos.
+- Coste: si el Caddie no reconoce el golpe, se paga esa llamada más la repetición.
+
 ## Libreta: clases y análisis (0.4.4–0.4.5)
 
 - `golf_clases.tipo`: `clase` (con el profesor) o `analisis` (análisis de vídeo guardado). El Caddie solo recibe como contexto las de tipo `clase`.

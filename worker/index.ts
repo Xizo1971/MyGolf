@@ -8,7 +8,7 @@
 import { VERSION } from '../src/version';
 import { cifrar, descifrar, pareceClave } from './cifrado';
 import { ErrorCaddie, claveFunciona, instrucciones, limpiarMensajes, preguntar, type Clase } from './caddie';
-import { contenidoSwing, instruccionesSwing, validarSwing } from './swing';
+import { contenidoSwing, instruccionesSwing, leerAnalisis, validarSwing } from './swing';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -108,15 +108,17 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     return r.ok ? json({ ok: true }) : error(500, 'No se ha podido borrar la clave.');
   }
 
-  // Análisis de un swing a partir de fotogramas (el vídeo no sale del móvil).
+  // Análisis de un golpe a partir de fotogramas (el vídeo no sale del móvil).
   if (url.pathname === '/api/swing' && req.method === 'POST') {
     const p = validarSwing(await req.json().catch(() => null));
     if (typeof p === 'string') return error(400, p);
     const r = await claveYClases(s, env, yo.id);
     if (r instanceof Response) return r;
     try {
-      const texto = await preguntar(r.clave, env.MODELO_CADDIE, instruccionesSwing(p, r.clases), [{ role: 'user', content: contenidoSwing(p) }], 16000);
-      return json({ texto });
+      const respuesta = await preguntar(r.clave, env.MODELO_CADDIE, instruccionesSwing(p, r.clases), [{ role: 'user', content: contenidoSwing(p) }], 16000);
+      // { golpe, texto }: si golpe es 'desconocido', texto explica la duda y la app pregunta.
+      const a = leerAnalisis(respuesta);
+      return json({ golpe: a.golpe ?? p.golpe, texto: a.texto });
     } catch (e) {
       if (e instanceof ErrorCaddie) return error(e.estado, e.message);
       return error(502, 'No se ha podido hablar con Claude.');

@@ -1,5 +1,7 @@
-// Analizar un swing grabado: el vídeo se queda en el móvil; se sacan 12 fotogramas
-// pequeños, se envían al Caddie (Claude, con tu clave) y no se guardan en ningún sitio.
+// Analizar un golpe grabado (cualquiera: putt, chip, pitch, búnker, swing o salida): el vídeo
+// se queda en el móvil; se sacan unos fotogramas pequeños, se envían al Caddie (Claude, con tu
+// clave) y no se guardan en ningún sitio. Si no dices qué golpe es, el Caddie lo detecta; si
+// no lo tiene claro, te lo pregunta.
 import { useEffect, useRef, useState } from 'react';
 import { tx } from '../i18n/t';
 import { api, rest } from '../datos/sesion';
@@ -10,9 +12,11 @@ import { Nav } from './Nav';
 import { Sello } from './Sello';
 import { useMano } from './preferencias';
 
-type Palo = 'hierro' | 'wedge' | 'driver' | 'madera' | 'putter';
+type Golpe = 'putt' | 'chip' | 'pitch' | 'bunker' | 'completo' | 'salida';
 type Vista = 'frente' | 'detras' | 'otra';
-const PALOS: [Palo, string][] = [['hierro', 'Hierro'], ['wedge', 'Wedge'], ['driver', 'Driver'], ['madera', 'Madera'], ['putter', 'Putter']];
+const GOLPES: [Golpe, string][] = [['putt', 'Putt'], ['chip', 'Chip'], ['pitch', 'Pitch'], ['bunker', 'Búnker'], ['completo', 'Swing completo'], ['salida', 'Salida con driver']];
+const OPCIONES_GOLPE: [Golpe | 'auto', string][] = [['auto', 'Que lo detecte el Caddie'], ...GOLPES];
+const nombreGolpe = (g: Golpe) => GOLPES.find(([v]) => v === g)![1];
 const VISTAS: [Vista, string][] = [['frente', 'De frente'], ['detras', 'Detrás de la línea'], ['otra', 'Otra']];
 /** Fotogramas que se pueden pedir: más fotos = más cerca unas de otras (y algo más caro). */
 const CANTIDADES: [string, string][] = [['12', '12'], ['24', '24'], ['36', '36']];
@@ -38,7 +42,9 @@ function Analisis() {
   const [duracion, setDuracion] = useState(0);
   const [inicio, setInicio] = useState(0);
   const [fin, setFin] = useState(0);
-  const [palo, setPalo] = useState<Palo>('hierro');
+  const [golpe, setGolpe] = useState<Golpe | 'auto'>('auto');
+  const [golpeVisto, setGolpeVisto] = useState<Golpe | null>(null);
+  const [duda, setDuda] = useState('');
   const [vista, setVista] = useState<Vista>('detras');
   const [nota, setNota] = useState('');
   const [n, setN] = useState('24');
@@ -77,15 +83,22 @@ function Analisis() {
       setEstado('');
     }
   };
-  const analizar = async () => {
+  const analizar = async (forzado?: Golpe) => {
     if (!fotos) return;
-    setEstado('analizando'); setError(''); setResultado(''); setGuardado(false);
+    const elegido = forzado ?? (golpe === 'auto' ? null : golpe);
+    if (forzado) setGolpe(forzado);
+    setEstado('analizando'); setError(''); setResultado(''); setDuda(''); setGolpeVisto(null); setGuardado(false);
     try {
-      const r = await api<{ texto: string }>('swing', {
+      const r = await api<{ texto: string; golpe: Golpe | 'desconocido' | null }>('swing', {
         method: 'POST',
-        body: JSON.stringify({ fotos: fotos.map((f) => ({ t: f.t, datos: f.datos })), palo, vista, nota, mano }),
+        body: JSON.stringify({ fotos: fotos.map((f) => ({ t: f.t, datos: f.datos })), golpe: elegido, vista, nota, mano }),
       });
+      if (r.golpe === 'desconocido') {
+        setDuda(r.texto || tx('No lo tengo claro.'));
+        return;
+      }
       if (!r.texto) throw new Error(tx('El Caddie no ha devuelto respuesta. Vuelve a intentarlo.'));
+      setGolpeVisto(r.golpe ?? elegido);
       setResultado(r.texto);
     } catch (e) {
       setError((e as Error).message);
@@ -94,7 +107,7 @@ function Analisis() {
     }
   };
   const guardar = async () => {
-    const nombre = PALOS.find(([v]) => v === palo)![1].toLowerCase();
+    const nombre = golpeVisto ? nombreGolpe(golpeVisto).toLowerCase() : tx('golpe');
     const r = await rest('golf_clases', {
       method: 'POST',
       headers: { prefer: 'return=minimal' },
@@ -111,7 +124,7 @@ function Analisis() {
         <ul>
           <li>{tx('Móvil quieto (en un trípode o apoyado), a la altura de tus manos.')}</li>
           <li>{tx('Que salgas entero, con el palo y la bola, y con buena luz.')}</li>
-          <li>{tx('De frente o desde detrás de la línea. Un solo golpe por vídeo.')}</li>
+          <li>{tx('De frente o desde detrás de la línea. Un solo golpe por vídeo: putt, chip, pitch, búnker, swing o salida.')}</li>
         </ul>
         <p className="nota-form">{tx('El vídeo no sale de tu móvil: solo se envían al Caddie unas fotos pequeñas sacadas de él, y no se guardan.')}</p>
       </div>
@@ -126,7 +139,7 @@ function Analisis() {
           <video ref={video} src={src} className="video" controls playsInline muted preload="auto" onLoadedMetadata={alCargar} />
           {duracion > 0 && (
             <div className="grupo">
-              <p>{tx('Mueve el vídeo y marca dónde empieza y acaba el golpe (de la postura al final).')}</p>
+              <p>{tx('Mueve el vídeo y marca dónde empieza y acaba el golpe (de la colocación al final).')}</p>
               <div className="fila-botones">
                 <button className="boton secundario" type="button" onClick={() => marcar('inicio')}>{tx('Marcar inicio')}</button>
                 <button className="boton secundario" type="button" onClick={() => marcar('fin')}>{tx('Marcar final')}</button>
@@ -135,7 +148,7 @@ function Analisis() {
               {largo > 8 && <p className="error">{tx('Es muy largo para un solo golpe: las fotos quedarán separadas y el swing puede caer entre ellas.')}</p>}
               <Elegir titulo={tx('Fotogramas')} opciones={CANTIDADES} valor={n} poner={(v) => { setN(v); setFotos(null); setResultado(''); }} />
               <p className="nota-form">{tx('Una foto cada {0}. Más fotos = más detalle del movimiento y algo más de coste.', [`${(largo / (Number(n) - 1)).toFixed(2).replace('.', ',')} s`])}</p>
-              <Elegir titulo={tx('Palo')} opciones={PALOS} valor={palo} poner={setPalo} />
+              <Elegir titulo={tx('Qué golpe es')} opciones={OPCIONES_GOLPE} valor={golpe} poner={(v) => { setGolpe(v); setResultado(''); setDuda(''); }} />
               <Elegir titulo={tx('Desde dónde está grabado')} opciones={VISTAS} valor={vista} poner={setVista} />
               <label className="campo">
                 <span className="rotulo">{tx('¿Algo en concreto? (opcional)')}</span>
@@ -155,22 +168,41 @@ function Analisis() {
               <li key={i}><img src={f.url} alt={tx('Fotograma {0}, segundo {1}', [i + 1, f.t.toFixed(2)])} /><span>{i + 1}</span></li>
             ))}
           </ol>
-          <button className="boton ancho" type="button" onClick={analizar} disabled={estado !== ''}>{estado === 'analizando' ? tx('El caddie está mirando tu swing… (puede tardar un minuto)') : tx('Analizar con el Caddie')}</button>
+          <button className="boton ancho" type="button" onClick={() => void analizar()} disabled={estado !== ''}>{estado === 'analizando' ? tx('El caddie está mirando el golpe… (puede tardar un minuto)') : tx('Analizar con el Caddie')}</button>
           <p className="nota-form">{tx('Responde Claude con tu clave (unos céntimos por análisis; algo más cuantas más fotos). Puede equivocarse: lo que diga tu profe manda.')}</p>
         </div>
       )}
 
       {error && <p className="error" role="alert">{error}</p>}
 
+      {duda && (
+        <div className="grupo tarjeta-clase" role="alert">
+          <span className="rotulo verde">{tx('¿Qué golpe es?')}</span>
+          <p>{tx('El Caddie no tiene claro qué golpe es:')} <em>{duda}</em></p>
+          <p>{tx('Dímelo y lo analiza como tal:')}</p>
+          <div className="fichas">
+            {GOLPES.map(([g, n]) => (
+              <button key={g} type="button" disabled={estado !== ''} onClick={() => void analizar(g)}>{tx(n)}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {resultado && (
         <div className="grupo">
           <div className="msj msj-caddie">
-            <span className="rotulo verde">{tx('Caddie')}</span>
+            <span className="rotulo verde">
+              {tx('Caddie')}
+              {golpeVisto && <> · {nombreGolpe(golpeVisto)}{golpe === 'auto' ? ` (${tx('detectado')})` : ''}</>}
+            </span>
             <Respuesta texto={resultado} />
           </div>
           {guardado
             ? <p className="lapiz">{tx('Guardado en tu Libreta.')}</p>
             : <button className="boton secundario" type="button" onClick={guardar}>{tx('Guardar en la Libreta')}</button>}
+          {golpe === 'auto' && golpeVisto && (
+            <p className="nota-form">{tx('¿No es un {0}? Elige el golpe arriba, en «Qué golpe es», y vuelve a analizar.', [nombreGolpe(golpeVisto).toLowerCase()])}</p>
+          )}
         </div>
       )}
     </div>
@@ -182,7 +214,7 @@ export function Video() {
     <div className="pantalla">
       <header className="cabecera-seccion">
         <a className="rotulo" href="#/caddie">{tx('← Caddie')}</a>
-        <h1>{tx('Analizar mi swing')}</h1>
+        <h1>{tx('Analizar un golpe')}</h1>
       </header>
       <main className="contenido">
         <ConCuenta><Analisis /></ConCuenta>

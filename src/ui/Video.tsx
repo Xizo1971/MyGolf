@@ -14,7 +14,8 @@ type Palo = 'hierro' | 'wedge' | 'driver' | 'madera' | 'putter';
 type Vista = 'frente' | 'detras' | 'otra';
 const PALOS: [Palo, string][] = [['hierro', 'Hierro'], ['wedge', 'Wedge'], ['driver', 'Driver'], ['madera', 'Madera'], ['putter', 'Putter']];
 const VISTAS: [Vista, string][] = [['frente', 'De frente'], ['detras', 'Detrás de la línea'], ['otra', 'Otra']];
-const N = 12;
+/** Fotogramas que se pueden pedir: más fotos = más cerca unas de otras (y algo más caro). */
+const CANTIDADES: [string, string][] = [['12', '12'], ['24', '24'], ['36', '36']];
 const seg = (t: number) => `${t.toFixed(1).replace('.', ',')} s`;
 
 function Elegir<T extends string>({ titulo, opciones, valor, poner }: { titulo: string; opciones: [T, string][]; valor: T; poner: (v: T) => void }) {
@@ -40,6 +41,7 @@ function Analisis() {
   const [palo, setPalo] = useState<Palo>('hierro');
   const [vista, setVista] = useState<Vista>('detras');
   const [nota, setNota] = useState('');
+  const [n, setN] = useState('24');
   const [fotos, setFotos] = useState<Fotograma[] | null>(null);
   const [estado, setEstado] = useState<'' | 'sacando' | 'analizando'>('');
   const [resultado, setResultado] = useState('');
@@ -68,7 +70,7 @@ function Analisis() {
     if (!video.current) return;
     setEstado('sacando'); setError('');
     try {
-      setFotos(await sacarFotogramas(video.current, instantes(inicio, fin, N)));
+      setFotos(await sacarFotogramas(video.current, instantes(inicio, fin, Number(n))));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -111,7 +113,7 @@ function Analisis() {
           <li>{tx('Que salgas entero, con el palo y la bola, y con buena luz.')}</li>
           <li>{tx('De frente o desde detrás de la línea. Un solo golpe por vídeo.')}</li>
         </ul>
-        <p className="nota-form">{tx('El vídeo no sale de tu móvil: se envían 12 fotos pequeñas al Caddie y no se guardan.')}</p>
+        <p className="nota-form">{tx('El vídeo no sale de tu móvil: solo se envían al Caddie unas fotos pequeñas sacadas de él, y no se guardan.')}</p>
       </div>
 
       <label className="boton ancho subir">
@@ -130,7 +132,9 @@ function Analisis() {
                 <button className="boton secundario" type="button" onClick={() => marcar('fin')}>{tx('Marcar final')}</button>
               </div>
               <p className="lapiz">{tx('Del {0} al {1} ({2})', [seg(inicio), seg(fin), seg(largo)])}</p>
-              {largo > 4 && <p className="error">{tx('Es largo para un solo golpe: recórtalo a 2 o 3 segundos para que los fotogramas caigan en el swing.')}</p>}
+              {largo > 8 && <p className="error">{tx('Es muy largo para un solo golpe: las fotos quedarán separadas y el swing puede caer entre ellas.')}</p>}
+              <Elegir titulo={tx('Fotogramas')} opciones={CANTIDADES} valor={n} poner={(v) => { setN(v); setFotos(null); setResultado(''); }} />
+              <p className="nota-form">{tx('Una foto cada {0}. Más fotos = más detalle del movimiento y algo más de coste.', [`${(largo / (Number(n) - 1)).toFixed(2).replace('.', ',')} s`])}</p>
               <Elegir titulo={tx('Palo')} opciones={PALOS} valor={palo} poner={setPalo} />
               <Elegir titulo={tx('Desde dónde está grabado')} opciones={VISTAS} valor={vista} poner={setVista} />
               <label className="campo">
@@ -146,13 +150,13 @@ function Analisis() {
       {fotos && (
         <div className="grupo">
           <span className="rotulo">{tx('Esto es lo que verá el Caddie')}</span>
-          <ol className="hoja-contactos">
+          <ol className={fotos.length > 12 ? 'hoja-contactos densa' : 'hoja-contactos'}>
             {fotos.map((f, i) => (
               <li key={i}><img src={f.url} alt={tx('Fotograma {0}, segundo {1}', [i + 1, f.t.toFixed(2)])} /><span>{i + 1}</span></li>
             ))}
           </ol>
           <button className="boton ancho" type="button" onClick={analizar} disabled={estado !== ''}>{estado === 'analizando' ? tx('El caddie está mirando tu swing… (puede tardar un minuto)') : tx('Analizar con el Caddie')}</button>
-          <p className="nota-form">{tx('Responde Claude con tu clave (unos céntimos por análisis). Puede equivocarse: lo que diga tu profe manda.')}</p>
+          <p className="nota-form">{tx('Responde Claude con tu clave (unos céntimos por análisis; algo más cuantas más fotos). Puede equivocarse: lo que diga tu profe manda.')}</p>
         </div>
       )}
 

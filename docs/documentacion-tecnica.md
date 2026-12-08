@@ -129,7 +129,8 @@ bun run capturas   # PNG de cada dibujo en capturas/
 - Claude Sonnet 5.5 piensa antes de responder (pensamiento adaptativo, activo por defecto) y ese pensamiento cuenta en `max_tokens`. Con 1.800 se gastaba entero pensando y la respuesta llegaba vacía (0.4.2); desde la 0.4.3: 16.000 para vídeo y plan, 8.000 para preguntas. El Worker registra `stop_reason` y el uso de tokens en los logs.
 - Instrucciones al modelo (`worker/swing.ts`): qué se ve bien, como mucho dos correcciones con el fotograma donde se ven y un ejercicio, lo que no se puede juzgar con fotogramas, y que el profesor manda.
 - (0.4.6) Cada punto y cada corrección empieza por `[confianza: alta|media|baja]`; una confianza baja no quita la corrección. La app lo pinta como ●●● / ●●○ / ●○○ con una leyenda (`Respuesta` en Caddie.tsx), también en los análisis guardados en la Libreta.
-- Limitación: con 12 fotogramas en 2–3 s hay unos 0,2 s entre fotos; el impacto puede caer entre dos. Vídeos HEVC (iPhone) pueden no leerse en Chrome de escritorio sin el códec.
+- (0.4.7) Se pueden pedir 12, 24 (por defecto) o 36 fotogramas; el Worker admite hasta 36. Por encima de 20 imágenes la API exige que ninguna pase de 2000 px (las nuestras tienen 784). El aviso de ventana larga pasa de 4 a 8 s. Con 36 fotos en 2,6 s queda una cada 0,07 s; un vídeo a 30 fps tiene un fotograma cada 0,033 s, así que pedir más no aportaría casi nada.
+- Limitación: con pocas fotos y una ventana larga el impacto puede caer entre dos. Vídeos HEVC (iPhone) pueden no leerse en Chrome de escritorio sin el códec.
 
 ## Libreta: clases y análisis (0.4.4–0.4.5)
 

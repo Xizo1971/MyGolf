@@ -3,7 +3,8 @@
 import { PROGRAMA } from '../src/curso/programa';
 import type { Clase, Contenido } from './caddie';
 
-export const MAX_FOTOS = 12;
+/** Hasta 36: por encima de 20 imágenes la API exige que ninguna pase de 2000 px (las nuestras tienen 784). */
+export const MAX_FOTOS = 36;
 const MAX_BYTES_FOTO = 400_000; // en base64
 
 export type Palo = 'hierro' | 'wedge' | 'driver' | 'madera' | 'putter';

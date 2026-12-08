@@ -221,3 +221,5 @@ button { font: inherit; }
 .confianza-media { color: #9A6B12; }
 .confianza-baja { color: var(--bandera-texto); }
 .leyenda-confianza { margin-top: 10px !important; padding-top: 8px; border-top: 1px dotted var(--borde); font-size: 13px; color: var(--gris); line-height: 1.9; }
+.hoja-contactos.densa { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+.hoja-contactos.densa span { font-size: 10px; padding: 0 3px; }

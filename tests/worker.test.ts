@@ -120,7 +120,8 @@ describe('análisis de swing', () => {
   const foto = (t: number) => ({ t, datos: 'QUJD' });
   test('valida la petición', () => {
     expect(validarSwing({ fotos: [foto(0)] })).toContain('entre 4');
-    expect(validarSwing({ fotos: Array.from({ length: 13 }, (_, i) => foto(i)) })).toContain('entre 4');
+    expect(validarSwing({ fotos: Array.from({ length: 37 }, (_, i) => foto(i)) })).toContain('entre 4');
+    expect(typeof validarSwing({ fotos: Array.from({ length: 36 }, (_, i) => foto(i)) })).toBe('object');
     expect(validarSwing({ fotos: [foto(0), foto(1), foto(2), { t: 3, datos: '<script>' }] })).toContain('no válido');
     const p = validarSwing({ fotos: [0, 1, 2, 3].map(foto), palo: 'driver', vista: 'nada', mano: 'zurdo', nota: 'x'.repeat(900) });
     expect(typeof p).toBe('object');
